@@ -2,3 +2,14 @@ QuantLib>=1.30
 fastapi>=0.110
 uvicorn[standard]>=0.29
 pydantic>=2.0
+
+# Database
+asyncpg>=0.29           # async PostgreSQL driver
+clickhouse-driver>=0.2  # ClickHouse native protocol driver
+python-dotenv>=1.0      # load .env credentials file
+
+# File upload (CSV import endpoints)
+python-multipart>=0.0.9 # required by FastAPI for UploadFile / Form
+
+# Tools / data-import scripts (tools/)
+requests>=2.31           # nport_to_positions.py — SEC EDGAR + TreasuryDirect HTTP

@@ -1,8 +1,15 @@
 import { useState } from 'react'
-import BondPricer from './components/BondPricer'
+import BondPricer      from './components/BondPricer'
 import YieldCurveBuilder from './components/YieldCurveBuilder'
+import PositionManager from './components/PositionManager'
+import CurveManager    from './components/CurveManager'
 
-const TABS = ['Bond Pricer', 'Yield Curve']
+const TABS = [
+  { label: 'Bond Pricer',    icon: '🏛' },
+  { label: 'Yield Curve',    icon: '📈' },
+  { label: 'Positions',      icon: '📋' },
+  { label: 'Curve Library',  icon: '📚' },
+]
 
 export default function App () {
   const [tab, setTab] = useState(0)
@@ -24,15 +31,16 @@ export default function App () {
         <div className="max-w-7xl mx-auto px-6 flex gap-1">
           {TABS.map((t, i) => (
             <button
-              key={t}
+              key={t.label}
               onClick={() => setTab(i)}
-              className={`px-5 py-2.5 text-sm font-medium border-b-2 transition-colors ${
+              className={`px-5 py-2.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
                 tab === i
                   ? 'border-blue-600 text-blue-700'
                   : 'border-transparent text-gray-500 hover:text-gray-700'
               }`}
             >
-              {t}
+              <span>{t.icon}</span>
+              {t.label}
             </button>
           ))}
         </div>
@@ -42,6 +50,8 @@ export default function App () {
       <main className="flex-1 max-w-7xl mx-auto w-full px-6 py-6">
         {tab === 0 && <BondPricer />}
         {tab === 1 && <YieldCurveBuilder />}
+        {tab === 2 && <PositionManager />}
+        {tab === 3 && <CurveManager />}
       </main>
 
       <footer className="text-center text-xs text-gray-400 py-3 border-t border-gray-100">

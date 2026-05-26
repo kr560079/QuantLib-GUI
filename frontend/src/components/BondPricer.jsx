@@ -1,6 +1,117 @@
 import { useState } from 'react'
 import { api } from '../api/client'
 
+// ── Save-to-Portfolio modal ───────────────────────────────────────────────────
+
+function SavePositionModal ({ bondType, form, onClose }) {
+  const TODAY = new Date().toISOString().slice(0, 10)
+  const [portfolio, setPortfolio] = useState('default')
+  const [quantity, setQuantity]   = useState('')
+  const [label, setLabel]         = useState('')
+  const [isin, setIsin]           = useState('')
+  const [cusip, setCusip]         = useState('')
+  const [saving, setSaving]       = useState(false)
+  const [saved, setSaved]         = useState(null)
+  const [err, setErr]             = useState(null)
+
+  async function handleSave () {
+    if (!quantity) { setErr('Quantity is required'); return }
+    setSaving(true); setErr(null)
+    try {
+      const body = {
+        bond_type: bondType,
+        label: label || null,
+        isin: isin || null,
+        cusip: cusip || null,
+        issue_date: form.issue_date,
+        maturity: form.maturity || form.maturity_date,
+        face_amount: parseFloat(form.face_amount) || 100,
+        redemption: parseFloat(form.redemption) || 100,
+        settlement_days: parseInt(form.settlement_days) || 2,
+        // fixed
+        coupon_rate: form.coupon_rate ? parseFloat(form.coupon_rate) : null,
+        frequency: form.frequency || null,
+        day_count: form.day_count || null,
+        business_day_convention: form.business_day_convention || null,
+        // TIPS
+        real_coupon_rate: form.real_coupon_rate ? parseFloat(form.real_coupon_rate) : null,
+        base_cpi: form.base_cpi ? parseFloat(form.base_cpi) : null,
+        observation_lag_months: form.observation_lag_months ? parseInt(form.observation_lag_months) : null,
+        // position
+        portfolio_name: portfolio,
+        position_date: TODAY,
+        quantity: parseFloat(quantity),
+        pricing_mode: form.purchase_clean_price || form.purchase_real_clean_price ? 'market' : 'rate',
+        flat_rate: form.flat_rate ? parseFloat(form.flat_rate) : null,
+        purchase_date: form.purchase_date || null,
+        purchase_clean_price: form.purchase_clean_price ? parseFloat(form.purchase_clean_price) : null,
+        purchase_real_clean_price: form.purchase_real_clean_price ? parseFloat(form.purchase_real_clean_price) : null,
+        purchase_inflation_factor: form.purchase_inflation_factor ? parseFloat(form.purchase_inflation_factor) : null,
+        current_cpi: form.current_cpi ? parseFloat(form.current_cpi) : null,
+        flat_inflation_rate: form.flat_inflation_rate ? parseFloat(form.flat_inflation_rate) : null,
+        real_discount_rate: form.real_discount_rate ? parseFloat(form.real_discount_rate) : null,
+      }
+      const res = await api.savePosition(body)
+      setSaved(res)
+    } catch (e) { setErr(e.message) }
+    finally { setSaving(false) }
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4"
+         onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6"
+           onClick={e => e.stopPropagation()}>
+        <h3 className="text-base font-bold text-gray-900 mb-4">💾 Save to Portfolio</h3>
+
+        {saved ? (
+          <div className="space-y-3">
+            <div className="rounded-lg bg-green-50 border border-green-200 p-3 text-sm text-green-800">
+              ✓ Position saved — bond #{saved.bond_id}, position #{saved.position_id}
+            </div>
+            <button onClick={onClose} className="btn-secondary w-full text-sm">Close</button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div>
+              <label className="label text-xs">Portfolio Name</label>
+              <input className="input text-sm" value={portfolio} onChange={e => setPortfolio(e.target.value)} placeholder="default" />
+            </div>
+            <div>
+              <label className="label text-xs">Quantity (notional face amount)</label>
+              <input type="number" className="input text-sm font-mono" value={quantity}
+                onChange={e => setQuantity(e.target.value)} placeholder="e.g. 1000000" />
+            </div>
+            <div>
+              <label className="label text-xs">Label / Nickname (optional)</label>
+              <input className="input text-sm" value={label} onChange={e => setLabel(e.target.value)}
+                placeholder="e.g. UST 4.5% Jan-2029" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="label text-xs">ISIN (optional)</label>
+                <input className="input text-sm font-mono" value={isin} onChange={e => setIsin(e.target.value)} />
+              </div>
+              <div>
+                <label className="label text-xs">CUSIP (optional)</label>
+                <input className="input text-sm font-mono" value={cusip} onChange={e => setCusip(e.target.value)} />
+              </div>
+            </div>
+            {err && <p className="text-xs text-red-600">{err}</p>}
+            <div className="flex gap-2 pt-2">
+              <button onClick={onClose} className="btn-secondary text-sm flex-1">Cancel</button>
+              <button onClick={handleSave} disabled={saving || !quantity}
+                className="btn-primary text-sm flex-1">
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 const TODAY     = new Date().toISOString().slice(0, 10)
 const YESTERDAY = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
 const IN_5Y     = new Date(Date.now() + 5  * 365.25 * 86400 * 1000).toISOString().slice(0, 10)
@@ -321,6 +432,7 @@ export default function BondPricer () {
   const [loading, setLoading]         = useState(false)
   const [error, setError]             = useState(null)
   const [saveMsg, setSaveMsg]         = useState('')
+  const [showSavePos, setShowSavePos] = useState(false)
 
   const setF = (k, v) => { setFixedForm(f => ({ ...f, [k]: v })); setSaveMsg('') }
   const setZ = (k, v) => { setZeroForm(f => ({ ...f, [k]: v })); setSaveMsg('') }
@@ -540,6 +652,14 @@ export default function BondPricer () {
                 </span>
               }
             </h2>
+            {result && (
+              <button
+                onClick={() => setShowSavePos(true)}
+                className="btn-secondary text-xs py-1 px-3 flex items-center gap-1"
+                title="Save this bond as a position in the portfolio database">
+                💾 Save to Portfolio
+              </button>
+            )}
           </div>
 
           {!result && !loading && (
@@ -651,6 +771,15 @@ export default function BondPricer () {
           </div>
         )}
       </div>
+
+      {/* Save-to-Portfolio modal */}
+      {showSavePos && (
+        <SavePositionModal
+          bondType={bondType}
+          form={isTIPS ? tipsForm : bondType === 'fixed' ? fixedForm : zeroForm}
+          onClose={() => setShowSavePos(false)}
+        />
+      )}
     </div>
   )
 }

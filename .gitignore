@@ -31,3 +31,9 @@ Thumbs.db
 # Env / secrets
 .env
 .env.local
+backend/.env
+backend/credentials.env
+
+# Data / cache files
+*.csv
+tools/td_cache.json
