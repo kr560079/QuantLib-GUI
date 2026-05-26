@@ -22,14 +22,13 @@ from queue import Queue as SyncQueue
 from datetime import date as pydate, datetime
 from typing import Optional
 
-import asyncpg
 import QuantLib as ql
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from typing import Any
 
-from db.postgres import get_conn
-from db.clickhouse import ch_execute
+from db import get_conn, ch_execute
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -390,7 +389,7 @@ def _row_to_bond_position(row: dict) -> tuple[dict, dict]:
 @router.post("", response_model=PositionResponse, summary="Save a bond position")
 async def save_position(
     req: SavePositionRequest,
-    conn: asyncpg.Connection = Depends(get_conn),
+    conn: Any = Depends(get_conn),
 ):
     """
     Save a bond position from the ticket window.
@@ -420,7 +419,7 @@ async def save_position(
     }
     pos_data = {
         "portfolio_name":               req.portfolio_name,
-        "position_date":                req.position_date or date.today().isoformat(),
+        "position_date":                req.position_date or pydate.today().isoformat(),
         "quantity":                     req.quantity,
         "pricing_mode":                 req.pricing_mode,
         "flat_rate":                    req.flat_rate,
@@ -450,7 +449,7 @@ async def save_position(
 @router.get("", summary="List bond positions")
 async def list_positions(
     portfolio: Optional[str] = Query(None, description="Filter by portfolio name"),
-    conn: asyncpg.Connection = Depends(get_conn),
+    conn: Any = Depends(get_conn),
 ):
     """Return positions from v_positions_detail, optionally filtered by portfolio."""
     try:
@@ -473,7 +472,7 @@ async def list_positions(
 @router.delete("/{position_id}", summary="Delete a bond position")
 async def delete_position(
     position_id: int,
-    conn: asyncpg.Connection = Depends(get_conn),
+    conn: Any = Depends(get_conn),
 ):
     try:
         result = await conn.execute(
@@ -503,7 +502,7 @@ async def csv_template():
         "coupon_rate": "0.045", "frequency": "Semiannual",
         "day_count": "ActualActual", "business_day_convention": "ModifiedFollowing",
         "real_coupon_rate": "", "base_cpi": "", "observation_lag_months": "",
-        "portfolio_name": "default", "position_date": date.today().isoformat(),
+        "portfolio_name": "default", "position_date": pydate.today().isoformat(),
         "quantity": "1000000",
         "pricing_mode": "rate", "flat_rate": "0.04",
         "purchase_date": "", "purchase_clean_price": "",
@@ -522,7 +521,7 @@ async def csv_template():
 @router.post("/upload-csv", summary="Bulk import positions from CSV")
 async def upload_csv(
     file: UploadFile = File(..., description="CSV file with bond positions"),
-    conn: asyncpg.Connection = Depends(get_conn),
+    conn: Any = Depends(get_conn),
 ):
     """
     Upload a CSV file (must match the template column order).
@@ -573,7 +572,7 @@ async def load_from_ticker(
     ticker:    str           = Query(...,  description="ETF / mutual fund ticker (e.g. VGLT, TLT)"),
     portfolio: Optional[str] = Query(None, description="Portfolio name (defaults to ticker)"),
     enrich_td: bool          = Query(True, description="Enrich CUSIPs with TreasuryDirect issue dates (~0.12 s/bond)"),
-    conn: asyncpg.Connection = Depends(get_conn),
+    conn: Any = Depends(get_conn),
 ):
     """
     Streams **Server-Sent Events** (`text/event-stream`) while the EDGAR pipeline runs.
@@ -732,7 +731,7 @@ async def reprice_portfolio(
     price_date: Optional[str] = Query(None, description="Valuation date (YYYY-MM-DD, default today)"),
     yield_override: Optional[float] = Query(None, description="Override flat discount rate for all bonds"),
     save: bool = Query(True, description="Persist results to ClickHouse history tables"),
-    conn: asyncpg.Connection = Depends(get_conn),
+    conn: Any = Depends(get_conn),
 ):
     """
     Price every active position in *portfolio* using QuantLib, then (by default)

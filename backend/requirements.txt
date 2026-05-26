@@ -3,10 +3,14 @@ fastapi>=0.110
 uvicorn[standard]>=0.29
 pydantic>=2.0
 
-# Database
+# Database — primary backends
 asyncpg>=0.29           # async PostgreSQL driver
 clickhouse-driver>=0.2  # ClickHouse native protocol driver
 python-dotenv>=1.0      # load .env credentials file
+
+# Database — offline / local fallbacks (always installed; activate automatically)
+aiosqlite>=0.19         # async SQLite driver  (OLTP fallback for PostgreSQL)
+duckdb>=0.10            # embedded analytical DB (OLAP fallback for ClickHouse)
 
 # File upload (CSV import endpoints)
 python-multipart>=0.0.9 # required by FastAPI for UploadFile / Form

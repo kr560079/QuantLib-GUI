@@ -21,12 +21,14 @@ import logging
 from datetime import date, datetime
 from typing import Optional
 
-import asyncpg
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from db.postgres import get_conn
+from db import get_conn
+from db.errors import is_unique_violation
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -112,7 +114,7 @@ def _parse_quote_row(row: dict) -> dict:
 @router.post("", summary="Create a curve definition")
 async def create_curve(
     req: CurveDefinitionRequest,
-    conn: asyncpg.Connection = Depends(get_conn),
+    conn: Any = Depends(get_conn),
 ):
     try:
         row = await conn.fetchrow(
@@ -121,14 +123,14 @@ async def create_curve(
             req.curve_name, req.curve_type, req.description,
         )
         return dict(row)
-    except asyncpg.UniqueViolationError:
-        raise HTTPException(status_code=409, detail=f"Curve '{req.curve_name}' already exists")
     except Exception as exc:
+        if is_unique_violation(exc):
+            raise HTTPException(status_code=409, detail=f"Curve '{req.curve_name}' already exists")
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 @router.get("", summary="List active curve definitions")
-async def list_curves(conn: asyncpg.Connection = Depends(get_conn)):
+async def list_curves(conn: Any = Depends(get_conn)):
     try:
         rows = await conn.fetch(
             """
@@ -151,7 +153,7 @@ async def list_curves(conn: asyncpg.Connection = Depends(get_conn)):
 @router.delete("/{curve_id}", summary="Soft-delete a curve definition")
 async def delete_curve(
     curve_id: int,
-    conn: asyncpg.Connection = Depends(get_conn),
+    conn: Any = Depends(get_conn),
 ):
     try:
         result = await conn.execute(
@@ -172,7 +174,7 @@ async def delete_curve(
 @router.get("/{curve_id}/quotes", summary="List quotes for a curve")
 async def get_quotes(
     curve_id: int,
-    conn: asyncpg.Connection = Depends(get_conn),
+    conn: Any = Depends(get_conn),
 ):
     try:
         rows = await conn.fetch(
@@ -190,7 +192,7 @@ async def get_quotes(
 async def set_quotes(
     curve_id: int,
     req: SetQuotesRequest,
-    conn: asyncpg.Connection = Depends(get_conn),
+    conn: Any = Depends(get_conn),
 ):
     """
     Replace (default) or append quotes for a curve.
@@ -255,7 +257,7 @@ async def quote_csv_template():
 async def upload_quotes(
     curve_id: int,
     file: UploadFile = File(...),
-    conn: asyncpg.Connection = Depends(get_conn),
+    conn: Any = Depends(get_conn),
 ):
     """
     Accepts comma-separated (.csv) or tab-separated (.csv/.txt/.tsv) files.
@@ -330,7 +332,7 @@ async def upload_quotes(
 async def save_snapshot(
     curve_id: int,
     req: SaveSnapshotRequest,
-    conn: asyncpg.Connection = Depends(get_conn),
+    conn: Any = Depends(get_conn),
 ):
     """
     Called by the UI after successfully building a curve.
@@ -357,7 +359,7 @@ async def save_snapshot(
 @router.get("/{curve_id}/snapshots", summary="List snapshots for a curve")
 async def list_snapshots(
     curve_id: int,
-    conn: asyncpg.Connection = Depends(get_conn),
+    conn: Any = Depends(get_conn),
 ):
     try:
         rows = await conn.fetch(
@@ -375,7 +377,7 @@ async def list_snapshots(
 @router.get("/{curve_id}/latest", summary="Latest snapshot with curve points")
 async def latest_snapshot(
     curve_id: int,
-    conn: asyncpg.Connection = Depends(get_conn),
+    conn: Any = Depends(get_conn),
 ):
     """Return the most recent snapshot metadata plus all sampled curve points."""
     try:

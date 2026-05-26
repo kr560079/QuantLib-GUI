@@ -15,7 +15,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from db.clickhouse import ch_execute, ch_query
+from db import ch_execute, ch_query
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
